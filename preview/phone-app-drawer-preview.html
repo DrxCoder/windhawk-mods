@@ -1,0 +1,1259 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Phone & macOS Liquid App Drawer — v2.0 Interactive Preview</title>
+  <script src="https://www.gstatic.com/antigravity/web/dev/tailwindcss.min.js"></script>
+  <style>
+    @keyframes jiggleA { 0%, 100% { transform: rotate(-1.9deg); } 50% { transform: rotate(1.9deg); } }
+    @keyframes jiggleB { 0%, 100% { transform: rotate(1.8deg); } 50% { transform: rotate(-1.8deg); } }
+    .jiggle-a { animation: jiggleA 0.28s ease-in-out infinite; }
+    .jiggle-b { animation: jiggleB 0.31s ease-in-out infinite; }
+
+    /* Smooth iOS 27 radial fly-in: center -> ALL sides, outside -> inside! */
+    @keyframes iosFlyInFromOutside {
+      0% {
+        opacity: 0;
+        transform: translate(var(--ox, 0px), var(--oy, 0px)) scale(1.30);
+      }
+      55% {
+        opacity: 1;
+      }
+      76% {
+        opacity: 1;
+        transform: translate(calc(var(--ox, 0px) * -0.025), calc(var(--oy, 0px) * -0.025)) scale(0.99);
+      }
+      100% {
+        opacity: 1;
+        transform: translate(0, 0) scale(1);
+      }
+    }
+    .cascade-item {
+      animation: iosFlyInFromOutside 0.68s cubic-bezier(0.16, 1, 0.3, 1) both;
+      will-change: transform, opacity;
+    }
+
+    /* Water-drop flight from taskbar pill up to center of stage */
+    @keyframes dropLeap {
+      0%   { opacity: 0; transform: translate(0, 0) scale(0.55, 0.55); }
+      14%  { opacity: 1; transform: translate(0, -16px) scale(0.76, 1.48); }
+      46%  { opacity: 1; transform: translate(0, -150px) scale(0.84, 1.38); }
+      68%  { opacity: 1; transform: translate(0, -210px) scale(1.18, 0.88); }
+      84%  { opacity: 0.95; transform: translate(0, -206px) scale(2.8, 2.0); border-radius: 26px; }
+      100% { opacity: 0; transform: translate(0, -206px) scale(7.5, 5.2); border-radius: 22px; }
+    }
+    @keyframes dropRipple {
+      0%   { opacity: 0; transform: translate(-50%, -50%) scale(0.25); }
+      45%  { opacity: 0.65; }
+      100% { opacity: 0; transform: translate(-50%, -50%) scale(2.6); }
+    }
+    @keyframes drawerExpand {
+      0%   { opacity: 0; transform: scale(0.28); border-radius: 46px; }
+      55%  { opacity: 1; transform: scale(1.025); }
+      100% { opacity: 1; transform: scale(1); }
+    }
+    @keyframes popGenie {
+      0%   { opacity: 0; transform: scale(0.84) translateY(16px); }
+      100% { opacity: 1; transform: scale(1) translateY(0); }
+    }
+    @keyframes fadeSimple {
+      0%   { opacity: 0; }
+      100% { opacity: 1; }
+    }
+
+    /* Taskbar Hop: icon rises ~2 cm (76px) straight up from taskbar, holds briefly, then drawer pops! */
+    @keyframes taskbarHop {
+      0%   { opacity: 0; transform: translate(0, 0) scale(0.84); }
+      28%  { opacity: 1; transform: translate(0, -76px) scale(1.12); }
+      46%  { opacity: 1; transform: translate(0, -72px) scale(1.04); } /* soft settle 2cm above taskbar */
+      64%  { opacity: 1; transform: translate(0, -76px) scale(1.18); } /* brief pulse */
+      100% { opacity: 0; transform: translate(0, -140px) scale(3.2); }
+    }
+    @keyframes hopGlow {
+      0%   { opacity: 0; height: 0; }
+      35%  { opacity: 0.72; height: 76px; }
+      65%  { opacity: 0.45; height: 76px; }
+      100% { opacity: 0; height: 0; }
+    }
+    @keyframes drawerPopFromHop {
+      0%   { opacity: 0; transform: translateY(72px) scale(0.32); border-radius: 36px; }
+      60%  { opacity: 1; transform: translateY(-4px) scale(1.02); }
+      100% { opacity: 1; transform: translateY(0) scale(1); }
+    }
+    .hop-fly   { animation: taskbarHop 0.56s cubic-bezier(0.22, 1, 0.36, 1) forwards; }
+    .hop-trail { animation: hopGlow 0.52s ease-out forwards; }
+    .anim-hop  { animation: drawerPopFromHop 0.34s cubic-bezier(0.22, 1, 0.36, 1) both; }
+
+    /* True iOS compact folder pop animation (expands out of the tapped icon without restarting the drawer!) */
+    @keyframes iosFolderPop {
+      0%   { opacity: 0; transform: translate(var(--fx, 0px), var(--fy, 0px)) scale(0.24); }
+      65%  { opacity: 1; transform: translate(0, 0) scale(1.03); }
+      100% { opacity: 1; transform: translate(0, 0) scale(1); }
+    }
+    .ios-folder-card { animation: iosFolderPop 0.30s cubic-bezier(0.22, 1, 0.36, 1) both; }
+    @keyframes orgPopupIn {
+      0%   { opacity: 0; transform: scale(0.86) translateY(-8px); transform-origin: top right; }
+      100% { opacity: 1; transform: scale(1) translateY(0); transform-origin: top right; }
+    }
+    .org-popup-card { animation: orgPopupIn 0.24s cubic-bezier(0.22, 1, 0.36, 1) both; }
+    .theme-scroll::-webkit-scrollbar { width: 7px; }
+    .theme-scroll::-webkit-scrollbar-track { background: rgba(128,128,145,0.16); border-radius: 999px; }
+    .theme-scroll::-webkit-scrollbar-thumb { background: rgba(160,175,205,0.55); border-radius: 999px; }
+    .theme-scroll::-webkit-scrollbar-thumb:hover { background: var(--accent-now, #60CDFF); }
+    @keyframes bulletFly {
+      0%   { opacity: 0; transform: translate(0, 0) scale(0.75); }
+      10%  { opacity: 1; transform: translate(35px, -10px) scale(1.05, 0.88); }
+      28%  { opacity: 1; transform: translate(195px, -14px) scale(1.22, 0.78); }
+      44%  { opacity: 1; transform: translate(0, -16px) scale(1.08, 0.86); }
+      58%  { opacity: 1; transform: translate(0, -16px) scale(1.26, 1.26); } /* brief charge pause near taskbar */
+      78%  { opacity: 1; transform: translate(0, -210px) scale(1.12, 1.0); }
+      100% { opacity: 0; transform: translate(0, -210px) scale(5.6, 3.8); border-radius: 22px; }
+    }
+    @keyframes bulletTrail {
+      0%   { opacity: 0; width: 0; transform: translate(0, -12px); }
+      18%  { opacity: 0.9; width: 150px; transform: translate(40px, -14px); }
+      38%  { opacity: 0.85; width: 170px; transform: translate(-20px, -16px); }
+      50%  { opacity: 0.25; width: 32px; transform: translate(0, -16px); }
+      100% { opacity: 0; width: 0; transform: translate(0, -16px); }
+    }
+    .bullet-fly   { animation: bulletFly 0.72s cubic-bezier(0.22, 0.92, 0.34, 1) forwards; }
+    .bullet-trail { animation: bulletTrail 0.56s ease-out forwards; }
+
+    .anim-bullet    { animation: drawerExpand 0.38s cubic-bezier(0.22, 1, 0.36, 1) both; }
+    .anim-waterdrop { animation: drawerExpand 0.42s cubic-bezier(0.22, 1, 0.36, 1) both; }
+    .anim-genie     { animation: popGenie 0.28s cubic-bezier(0.22, 1, 0.36, 1) both; }
+    .anim-fade      { animation: fadeSimple 0.22s ease-out both; }
+
+    .droplet-fly {
+      animation: dropLeap 0.64s cubic-bezier(0.25, 0.9, 0.35, 1) forwards;
+    }
+    .ripple-ring {
+      animation: dropRipple 0.52s ease-out forwards;
+    }
+
+    /* Smooth macOS Control Center pill sliders */
+    input[type="range"].mac-slider {
+      -webkit-appearance: none;
+      appearance: none;
+      height: 12px;
+      border-radius: 999px;
+      outline: none;
+      cursor: pointer;
+    }
+    input[type="range"].mac-slider::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 17px;
+      height: 17px;
+      border-radius: 999px;
+      background: #ffffff;
+      box-shadow: 0 2px 6px rgba(0, 0, 0, 0.35);
+      border: 1.5px solid rgba(255, 255, 255, 0.9);
+      cursor: grab;
+      transition: transform 0.1s ease;
+    }
+    input[type="range"].mac-slider::-webkit-slider-thumb:active {
+      transform: scale(1.16);
+      cursor: grabbing;
+    }
+    input[type="range"].mac-slider::-moz-range-thumb {
+      width: 17px;
+      height: 17px;
+      border-radius: 999px;
+      background: #ffffff;
+      box-shadow: 0 2px 6px rgba(0, 0, 0, 0.35);
+      border: 1.5px solid rgba(255, 255, 255, 0.9);
+      cursor: grab;
+    }
+
+    /* Glass specular rim */
+    .glass-rim {
+      position: relative;
+    }
+    .glass-rim::before {
+      content: "";
+      position: absolute;
+      inset: 0 18px auto 18px;
+      height: 1px;
+      background: linear-gradient(90deg, transparent, rgba(255,255,255,0.42), transparent);
+      pointer-events: none;
+      z-index: 30;
+    }
+
+    /* Simulated wallpapers */
+    .wp-dark {
+      background:
+        radial-gradient(circle at 18% 22%, rgba(56, 189, 248, 0.36), transparent 46%),
+        radial-gradient(circle at 82% 20%, rgba(139, 92, 246, 0.34), transparent 44%),
+        radial-gradient(circle at 52% 88%, rgba(14, 165, 233, 0.28), transparent 50%),
+        linear-gradient(135deg, #090e1a 0%, #111827 52%, #1d1a46 100%);
+    }
+    .wp-light {
+      background:
+        radial-gradient(circle at 18% 22%, rgba(96, 165, 250, 0.48), transparent 48%),
+        radial-gradient(circle at 84% 28%, rgba(196, 181, 253, 0.52), transparent 46%),
+        radial-gradient(circle at 52% 90%, rgba(125, 211, 252, 0.45), transparent 52%),
+        linear-gradient(135deg, #dbeafe 0%, #eef2ff 52%, #f5f3ff 100%);
+    }
+
+    .no-scrollbar::-webkit-scrollbar { width: 5px; }
+    .no-scrollbar::-webkit-scrollbar-thumb { background: rgba(140,140,155,0.35); border-radius: 999px; }
+
+    .tile-drop-ring {
+      box-shadow: 0 0 0 2px var(--accent-now, #60CDFF), 0 0 18px rgba(96,205,255,0.35);
+      background: rgba(96,205,255,0.22) !important;
+      transform: scale(1.07);
+    }
+    .dock-icon { transition: transform 120ms cubic-bezier(0.22, 1, 0.36, 1); transform-origin: bottom center; }
+  </style>
+</head>
+<body class="bg-[var(--background)] text-[var(--foreground)] antialiased p-3.5 sm:p-5">
+  <div class="max-w-[1520px] mx-auto space-y-4">
+
+    <!-- Header & Presets -->
+    <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-3.5 sm:px-5 flex flex-wrap items-center justify-between gap-3">
+      <div class="min-w-0">
+        <div class="flex flex-wrap items-center gap-2">
+          <h1 class="text-base font-semibold tracking-tight text-[var(--foreground)]">Phone &amp; macOS Liquid App Drawer — v2.0 Preview</h1>
+          <span class="px-2 py-0.5 rounded-full text-[11px] font-medium bg-[var(--secondary)] text-[var(--accent)]">Water-Drop + iOS 27 Cascade</span>
+        </div>
+        <p class="text-xs text-[var(--muted-foreground)] mt-0.5">
+          Click the taskbar <strong>Apps</strong> pill below to replay the water-drop launch animation. Use <strong>Themes</strong> &amp; <strong>Organize</strong> on the right inside either drawer!
+        </p>
+      </div>
+
+      <div class="flex flex-wrap items-center gap-2 text-xs">
+        <div class="inline-flex flex-wrap rounded-lg border border-[var(--border)] bg-[var(--content)] p-0.5 gap-0.5" id="presetBar">
+          <button data-preset="liquid" class="preset-btn px-2.5 py-1.5 rounded-md font-medium transition">Organize Popup</button>
+          <button data-preset="organize" class="preset-btn px-2.5 py-1.5 rounded-md font-medium transition">Categories &amp; Themes</button>
+          <button data-preset="multiselect" class="preset-btn px-2.5 py-1.5 rounded-md font-medium transition">Multi-Select &amp; Folder</button>
+          <button data-preset="darklight" class="preset-btn px-2.5 py-1.5 rounded-md font-medium transition">Obsidian vs Frost</button>
+        </div>
+        <button id="replayAllBtn" class="px-2.5 py-1.5 rounded-md bg-[var(--primary)] text-[var(--primary-foreground)] font-medium shadow-sm transition">
+          ▶ Launch Drawer
+        </button>
+      </div>
+    </div>
+
+    <!-- Side-by-Side Panes -->
+    <div class="grid grid-cols-1 2xl:grid-cols-2 gap-4 items-start">
+      <div id="pane-left" class="min-w-0"></div>
+      <div id="pane-right" class="min-w-0"></div>
+    </div>
+
+    <!-- Feature Legend -->
+    <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl px-4 py-2.5 flex flex-wrap items-center gap-x-5 gap-y-1.5 text-xs text-[var(--muted-foreground)]">
+      <span><strong class="text-[var(--foreground)]">Launch:</strong> tap taskbar aurora icon (2 cm hop + pop)</span>
+      <span><strong class="text-[var(--foreground)]">Organize like iOS:</strong> open <em>Organize</em> → Sort / Auto-Organize / Select</span>
+      <span><strong class="text-[var(--foreground)]">Folders:</strong> drag one app onto another</span>
+      <span><strong class="text-[var(--foreground)]">Rename / Categorize:</strong> right-click any app</span>
+    </div>
+  </div>
+
+  <!-- Shared Context Menu -->
+  <div id="ctxMenu" class="hidden fixed z-50 min-w-[200px] rounded-xl border border-[var(--border)] bg-[var(--card)] shadow-2xl p-1.5 text-xs text-[var(--foreground)]"></div>
+
+  <!-- Toast -->
+  <div id="toast" class="hidden fixed bottom-5 left-1/2 -translate-x-1/2 z-50 px-3.5 py-2 rounded-full bg-[var(--foreground)] text-[var(--background)] text-xs font-medium shadow-xl"></div>
+
+  <script>
+    // ── Exact Themes & Accents from phone-app-drawer.wh.cpp v2.0 ───────────
+    const THEMES = {
+      obsidian: { label: 'Obsidian', isDark: true,  bg: [24,26,34],    border: 'rgba(255,255,255,0.14)', popup: 'rgba(32,35,46,0.94)',  dock: 'rgba(255,255,255,0.10)', accent: '#60CDFF' },
+      frost:    { label: 'Frost',    isDark: false, bg: [244,246,252], border: 'rgba(0,0,0,0.10)',       popup: 'rgba(250,251,253,0.96)',dock: 'rgba(255,255,255,0.62)', accent: '#0067C0' },
+      liquid:   { label: 'Liquid',   isDark: true,  bg: [20,24,36],    border: 'rgba(255,255,255,0.26)', popup: 'rgba(29,34,51,0.90)',  dock: 'rgba(255,255,255,0.13)', accent: '#7DD3FC', clear: true },
+      midnight: { label: 'Midnight', isDark: true,  bg: [21,24,54],    border: 'rgba(165,180,252,0.22)', popup: 'rgba(30,34,74,0.94)',  dock: 'rgba(129,140,248,0.14)', accent: '#818CF8' },
+      emerald:  { label: 'Emerald',  isDark: true,  bg: [14,34,32],    border: 'rgba(110,231,183,0.20)', popup: 'rgba(20,48,45,0.94)',  dock: 'rgba(52,211,153,0.14)',  accent: '#34D399' },
+      sunset:   { label: 'Sunset',   isDark: true,  bg: [38,22,28],    border: 'rgba(253,186,116,0.20)', popup: 'rgba(51,30,38,0.94)',  dock: 'rgba(251,146,60,0.14)',  accent: '#FB923C' },
+      rose:     { label: 'Rose',     isDark: false, bg: [253,242,246], border: 'rgba(219,39,119,0.14)',  popup: 'rgba(255,247,250,0.96)',dock: 'rgba(255,255,255,0.68)', accent: '#E11D48' },
+      ocean:    { label: 'Ocean',    isDark: true,  bg: [12,30,51],    border: 'rgba(125,211,252,0.22)', popup: 'rgba(18,42,70,0.94)',  dock: 'rgba(56,189,248,0.14)',  accent: '#38BDF8' },
+      amber:    { label: 'Amber',    isDark: true,  bg: [36,27,17],    border: 'rgba(252,211,77,0.20)',  popup: 'rgba(49,36,22,0.94)',  dock: 'rgba(251,191,36,0.14)',  accent: '#FBBF24' },
+    };
+
+    const ACCENTS = [
+      { id: 'auto',   label: 'A', hex: null },
+      { id: 'sky',    hex: '#60CDFF' },
+      { id: 'violet', hex: '#A78BFA' },
+      { id: 'mint',   hex: '#34D399' },
+      { id: 'coral',  hex: '#FB7185' },
+      { id: 'gold',   hex: '#FBBF24' },
+    ];
+
+    const CATEGORIES = ['Productivity', 'Browsers & Web', 'Social', 'Media & Music', 'Design & Creative', 'Gaming', 'Utilities'];
+
+    const BASE_APPS = {
+      chrome:    { name: 'Chrome',      cat: 'Browsers & Web',    color: '#3B82F6', bg2: '#22C55E', glyph: 'C',  type: 'win32' },
+      edge:      { name: 'Edge',        cat: 'Browsers & Web',    color: '#0EA5E9', bg2: '#10B981', glyph: 'e',  type: 'win32' },
+      vscode:    { name: 'VS Code',     cat: 'Productivity',      color: '#007ACC', bg2: '#005A9E', glyph: '‹›', type: 'win32' },
+      terminal:  { name: 'Terminal',    cat: 'Productivity',      color: '#27272A', bg2: '#52525B', glyph: '>_', type: 'uwp' },
+      notion:    { name: 'Notion',      cat: 'Productivity',      color: '#18181B', bg2: '#3F3F46', glyph: 'N',  type: 'win32' },
+      git:       { name: 'Git Bash',    cat: 'Productivity',      color: '#F05032', bg2: '#B91C1C', glyph: '⎇',  type: 'win32' },
+      windhawk:  { name: 'Windhawk',    cat: 'Productivity',      color: '#6366F1', bg2: '#4F46E5', glyph: 'W',  type: 'win32' },
+      notepad:   { name: 'Notepad',     cat: 'Productivity',      color: '#38BDF8', bg2: '#0284C7', glyph: '≡',  type: 'uwp' },
+      discord:   { name: 'Discord',     cat: 'Social',            color: '#5865F2', bg2: '#4338CA', glyph: 'D',  type: 'win32' },
+      whatsapp:  { name: 'WhatsApp',    cat: 'Social',            color: '#22C55E', bg2: '#16A34A', glyph: 'W',  type: 'uwp' },
+      mail:      { name: 'Outlook',     cat: 'Social',            color: '#2563EB', bg2: '#1D4ED8', glyph: '✉',  type: 'uwp' },
+      spotify:   { name: 'Spotify',     cat: 'Media & Music',     color: '#1DB954', bg2: '#15803D', glyph: '♪',  type: 'uwp' },
+      vlc:       { name: 'VLC Media',   cat: 'Media & Music',     color: '#EA580C', bg2: '#C2410C', glyph: '▲',  type: 'win32' },
+      obs:       { name: 'OBS Studio',  cat: 'Media & Music',     color: '#1F2937', bg2: '#111827', glyph: '◉',  type: 'win32' },
+      photos:    { name: 'Photos',      cat: 'Media & Music',     color: '#8B5CF6', bg2: '#6366F1', glyph: '◐',  type: 'uwp' },
+      figma:     { name: 'Figma',       cat: 'Design & Creative', color: '#F24E1E', bg2: '#A259FF', glyph: 'F',  type: 'win32' },
+      blender:   { name: 'Blender',     cat: 'Design & Creative', color: '#F97316', bg2: '#0284C7', glyph: 'B',  type: 'win32' },
+      paint:     { name: 'Paint',       cat: 'Design & Creative', color: '#EC4899', bg2: '#BE185D', glyph: '✎',  type: 'uwp' },
+      steam:     { name: 'Steam',       cat: 'Gaming',            color: '#1B2838', bg2: '#2A475E', glyph: 'S',  type: 'win32' },
+      xbox:      { name: 'Xbox',        cat: 'Gaming',            color: '#107C10', bg2: '#15803D', glyph: 'X',  type: 'uwp' },
+      explorer:  { name: 'Files',       cat: 'Utilities',         color: '#F59E0B', bg2: '#D97706', glyph: '📁', type: 'uwp' },
+      settings:  { name: 'Settings',    cat: 'Utilities',         color: '#64748B', bg2: '#475569', glyph: '⚙',  type: 'uwp' },
+      store:     { name: 'MS Store',    cat: 'Utilities',         color: '#0EA5E9', bg2: '#0284C7', glyph: '🛍', type: 'uwp' },
+      calc:      { name: 'Calculator',  cat: 'Utilities',         color: '#0F766E', bg2: '#115E59', glyph: '±',  type: 'uwp' },
+      clock:     { name: 'Clock',       cat: 'Utilities',         color: '#06B6D4', bg2: '#0E7490', glyph: '◷',  type: 'uwp' },
+      snip:      { name: 'Snipping',    cat: 'Utilities',         color: '#14B8A6', bg2: '#0D9488', glyph: '✂',  type: 'uwp' },
+      camera:    { name: 'Camera',      cat: 'Utilities',         color: '#475569', bg2: '#1E293B', glyph: '◎',  type: 'uwp' },
+    };
+
+    function createState(overrides = {}) {
+      return {
+        theme: 'obsidian',
+        accent: 'auto',
+        opacity: 76,
+        radius: 20,
+        iconSize: 44,
+        horizGap: 4,
+        iconSpacing: 4,
+        activeSlider: 'iconSize',
+        columns: 5,
+        showLabels: true,
+        showDock: false,
+        dockMagnify: false,
+        animStyle: 'hop',        // hop | bullet | waterdrop | genie
+        iosCascade: true,
+        sideTab: null,           // null | 'customize' | 'organize'
+        view: 'home',            // home | cats | az | type | hidden
+        openCategory: null,
+        page: 0,
+        search: '',
+        editMode: false,
+        multiSelect: false,
+        selected: [],
+        openFolderId: null,
+        renamingFolder: false,
+        renamingAppId: null,
+        isDropping: false,
+        cascadeGen: 1,
+        nextFolderNum: 3,
+        customNames: {},
+        customCats: {},
+        folders: {
+          folder_1: { id: 'folder_1', name: 'Dev Tools', appIds: ['vscode', 'terminal', 'git', 'windhawk', 'notepad'] },
+          folder_2: { id: 'folder_2', name: 'Social',    appIds: ['discord', 'whatsapp', 'mail'] },
+        },
+        pages: [
+          [
+            { isFolder: true, id: 'folder_1' },
+            { isFolder: true, id: 'folder_2' },
+            { isFolder: false, id: 'chrome' },
+            { isFolder: false, id: 'spotify' },
+            { isFolder: false, id: 'steam' },
+            { isFolder: false, id: 'figma' },
+            { isFolder: false, id: 'notion' },
+            { isFolder: false, id: 'obs' },
+            { isFolder: false, id: 'photos' },
+            { isFolder: false, id: 'paint' },
+            { isFolder: false, id: 'store' },
+            { isFolder: false, id: 'calc' },
+            { isFolder: false, id: 'clock' },
+            { isFolder: false, id: 'settings' },
+            { isFolder: false, id: 'vlc' },
+          ],
+          [
+            { isFolder: false, id: 'blender' },
+            { isFolder: false, id: 'camera' },
+            { isFolder: false, id: 'snip' },
+            { isFolder: false, id: 'explorer' },
+            { isFolder: false, id: 'edge' },
+            { isFolder: false, id: 'xbox' },
+          ],
+        ],
+        dock: [],
+        hidden: [],
+        ...overrides,
+      };
+    }
+
+    let panes = {
+      left:  { label: 'Home Grid + Right Themes Panel', state: createState({ theme: 'liquid', sideTab: 'customize' }) },
+      right: { label: 'iOS Categories + Right Organize Panel', state: createState({ theme: 'obsidian', view: 'cats', sideTab: 'organize' }) },
+    };
+
+    let activePreset = 'liquid';
+    let dragCtx = null;
+
+    function appName(st, id) { return st.customNames[id] || BASE_APPS[id]?.name || id; }
+    function appCat(st, id)  { return st.customCats[id]  || BASE_APPS[id]?.cat  || 'Utilities'; }
+    function resolveAccent(st) {
+      if (st.accent !== 'auto') {
+        const f = ACCENTS.find(a => a.id === st.accent);
+        if (f && f.hex) return f.hex;
+      }
+      return THEMES[st.theme].accent;
+    }
+
+    function showToast(msg) {
+      const t = document.getElementById('toast');
+      t.textContent = msg;
+      t.classList.remove('hidden');
+      clearTimeout(t._timer);
+      t._timer = setTimeout(() => t.classList.add('hidden'), 1900);
+    }
+
+    function triggerWaterDrop(paneKey) {
+      // Direct immediate launch — NO pause/stop before popping!
+      const st = panes[paneKey].state;
+      st.openFolderId = null;
+      st.isDropping = false;
+      st.cascadeGen++;
+      renderPane(paneKey);
+    }
+
+    const HOME_ICON_SVG = `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10.5 12 3l9 7.5"/><path d="M5.5 9.5V20h13V9.5"/></svg>`;
+    const START_CAT_SVG = `<svg width="15" height="15" viewBox="0 0 20 20" fill="currentColor"><rect x="2" y="2" width="7" height="7" rx="1.6"/><rect x="11" y="2" width="7" height="7" rx="1.6"/><rect x="2" y="11" width="7" height="7" rx="1.6"/><rect x="11" y="11" width="7" height="7" rx="1.6"/></svg>`;
+    const HIDDEN_ICON_SVG = `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3 3l18 18"/><path d="M10.6 10.6a2 2 0 0 0 2.8 2.8"/><path d="M9.9 5.1A10.4 10.4 0 0 1 12 5c5 0 9.3 3.1 11 7-1 2.2-2.6 4.1-4.6 5.4"/><path d="M6.6 6.6C4.6 8 3 9.9 2 12c1.7 3.9 6 7 11 7 1.3 0 2.6-.2 3.8-.6"/></svg>`;
+
+    function auroraIconSVG(accent, size = 34) {
+      return `<svg width="${size}" height="${size}" viewBox="0 0 40 40" class="shrink-0 block" aria-hidden="true">
+        <defs>
+          <linearGradient id="aur-${accent.replace('#','')}" x1="0%" y1="0%" x2="100%" y2="100%">
+            <stop offset="0%" stop-color="#3B379E"/>
+            <stop offset="52%" stop-color="${accent}"/>
+            <stop offset="100%" stop-color="#7C3AED"/>
+          </linearGradient>
+          <radialGradient id="spec-${accent.replace('#','')}" cx="28%" cy="22%" r="45%">
+            <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.58"/>
+            <stop offset="100%" stop-color="#FFFFFF" stop-opacity="0"/>
+          </radialGradient>
+        </defs>
+        <rect x="2" y="2" width="36" height="36" rx="11" fill="url(#aur-${accent.replace('#','')})" stroke="rgba(255,255,255,0.48)" stroke-width="1.2"/>
+        <rect x="2" y="2" width="36" height="36" rx="11" fill="url(#spec-${accent.replace('#','')})"/>
+        <circle cx="13" cy="13" r="2.2" fill="#FFFFFF" opacity="0.9"/>
+        <circle cx="20" cy="13" r="2.2" fill="#FFFFFF" opacity="0.9"/>
+        <circle cx="27" cy="13" r="2.2" fill="#FFFFFF" opacity="0.9"/>
+        <circle cx="13" cy="20" r="2.2" fill="#FFFFFF" opacity="0.9"/>
+        <circle cx="20" cy="20" r="2.7" fill="#FFFFFF"/>
+        <circle cx="27" cy="20" r="2.2" fill="#FFFFFF" opacity="0.9"/>
+        <circle cx="13" cy="27" r="2.2" fill="#FFFFFF" opacity="0.9"/>
+        <circle cx="20" cy="27" r="2.2" fill="#FFFFFF" opacity="0.9"/>
+        <circle cx="27" cy="27" r="2.2" fill="#FFFFFF" opacity="0.9"/>
+      </svg>`;
+    }
+
+    function applyPreset(name) {
+      activePreset = name;
+      document.querySelectorAll('.preset-btn').forEach(btn => {
+        const on = btn.dataset.preset === name;
+        btn.className = 'preset-btn px-2.5 py-1.5 rounded-md font-medium transition ' +
+          (on ? 'bg-[var(--primary)] text-[var(--primary-foreground)] shadow-sm'
+              : 'text-[var(--muted-foreground)] hover:text-[var(--foreground)]');
+      });
+
+      if (name === 'liquid') {
+        panes.left  = { label: 'Home Grid + Floating Organize Popup', state: createState({ theme: 'liquid', sideTab: 'organize' }) };
+        panes.right = { label: 'Organize Popup — Themes Tab', state: createState({ theme: 'obsidian', sideTab: 'customize' }) };
+      } else if (name === 'organize') {
+        panes.left  = { label: 'Categories (Start-style grid icon)', state: createState({ theme: 'midnight', view: 'cats', sideTab: null }) };
+        panes.right = { label: 'Detailed Category List View', state: createState({ theme: 'ocean', view: 'cats', openCategory: 'Productivity', sideTab: null }) };
+      } else if (name === 'multiselect') {
+        panes.left  = { label: 'Multi-Select Edit Mode', state: createState({ theme: 'emerald', multiSelect: true, selected: ['chrome', 'figma', 'notion'], sideTab: null }) };
+        panes.right = { label: 'Compact iOS Folder Popup', state: createState({ theme: 'sunset', openFolderId: 'folder_1', sideTab: null }) };
+      } else if (name === 'darklight') {
+        panes.left  = { label: 'Obsidian Glass (Dark)', state: createState({ theme: 'obsidian', sideTab: null }) };
+        panes.right = { label: 'Frost Glass (Light)', state: createState({ theme: 'frost', sideTab: null }) };
+      }
+      renderAll();
+    }
+
+    function removeAppEverywhere(st, id) {
+      for (const p of st.pages) {
+        const i = p.findIndex(s => !s.isFolder && s.id === id);
+        if (i !== -1) p.splice(i, 1);
+      }
+      const di = st.dock.findIndex(s => !s.isFolder && s.id === id);
+      if (di !== -1) st.dock.splice(di, 1);
+      for (const fid of Object.keys(st.folders)) {
+        const arr = st.folders[fid].appIds;
+        const fi = arr.indexOf(id);
+        if (fi !== -1) {
+          arr.splice(fi, 1);
+          if (arr.length <= 1) {
+            const rem = arr[0];
+            delete st.folders[fid];
+            for (const p of st.pages) {
+              const pi = p.findIndex(s => s.isFolder && s.id === fid);
+              if (pi !== -1) {
+                if (rem) p[pi] = { isFolder: false, id: rem };
+                else p.splice(pi, 1);
+                break;
+              }
+            }
+          }
+        }
+      }
+    }
+
+    function rerenderNoAnim(paneKey) {
+      const st = panes[paneKey].state;
+      const container = document.getElementById(`pane-${paneKey}`);
+      const prevScrollEl = container?.querySelector('.theme-scroll');
+      const savedScrollTop = prevScrollEl ? prevScrollEl.scrollTop : 0;
+      st._skipDrawerAnim = true;
+      st._skipOrgAnim = true;
+      const prevCas = st.iosCascade;
+      st.iosCascade = false;
+      renderPane(paneKey);
+      st.iosCascade = prevCas;
+      const nextScrollEl = document.getElementById(`pane-${paneKey}`)?.querySelector('.theme-scroll');
+      if (nextScrollEl) nextScrollEl.scrollTop = savedScrollTop;
+    }
+
+    function autoOrganizeIOS(st) {
+      const grouped = {};
+      Object.keys(BASE_APPS).forEach(id => {
+        if (st.hidden.includes(id)) return;
+        const c = appCat(st, id);
+        (grouped[c] ||= []).push(id);
+      });
+      st.folders = {};
+      st.pages = [[]];
+      for (const c of CATEGORIES) {
+        const apps = grouped[c];
+        if (!apps || !apps.length) continue;
+        if (apps.length === 1) st.pages[0].push({ isFolder: false, id: apps[0] });
+        else {
+          const fid = 'folder_' + (st.nextFolderNum++);
+          st.folders[fid] = { id: fid, name: c, appIds: apps };
+          st.pages[0].push({ isFolder: true, id: fid });
+        }
+      }
+      st.view = 'home';
+      st.page = 0;
+      st.openFolderId = null;
+      st.sideTab = null;
+      showToast('Auto-grouped into iOS folders!');
+    }
+
+    function appIconHTML(id, sizePx, radiusPx) {
+      const a = BASE_APPS[id];
+      if (!a) return '';
+      const fs = Math.max(11, Math.round(sizePx * 0.42));
+      return `<div class="shrink-0 flex items-center justify-center font-semibold text-white select-none shadow-md"
+        style="width:${sizePx}px;height:${sizePx}px;border-radius:${radiusPx}px;font-size:${fs}px;
+               background:linear-gradient(145deg, ${a.color}, ${a.bg2});box-shadow:inset 0 1px 0 rgba(255,255,255,0.32),0 4px 10px rgba(0,0,0,0.22);">
+        <span>${a.glyph}</span>
+      </div>`;
+    }
+
+    function folderIconHTML(st, fid, isDark, accent, sizePx) {
+      const f = st.folders[fid];
+      if (!f) return '';
+      const bg = isDark ? 'rgba(255,255,255,0.14)' : 'rgba(0,0,0,0.08)';
+      const brd = isDark ? 'rgba(255,255,255,0.14)' : 'rgba(0,0,0,0.10)';
+      const mini = Math.floor((sizePx - 12) / 2);
+      const minis = f.appIds.slice(0, 4).map(id => appIconHTML(id, mini, Math.max(4, Math.round(mini * 0.24)))).join('');
+      const badge = f.appIds.length > 4
+        ? `<div class="absolute -bottom-1 -right-1 px-1 rounded-full text-[10px] font-bold shadow" style="background:${accent};color:#0B0E14">${f.appIds.length}</div>`
+        : '';
+      return `<div class="relative shrink-0 grid grid-cols-2 gap-[2px] p-[5px] place-items-center"
+        style="width:${sizePx}px;height:${sizePx}px;border-radius:${Math.round(sizePx*0.25)}px;background:${bg};border:1px solid ${brd};">${minis}${badge}</div>`;
+    }
+
+    function closeCtxMenu() { document.getElementById('ctxMenu').classList.add('hidden'); }
+    document.addEventListener('click', closeCtxMenu);
+
+    function openCtxMenu(e, paneKey, id, opts = {}) {
+      e.preventDefault(); e.stopPropagation();
+      const st = panes[paneKey].state;
+      const menu = document.getElementById('ctxMenu');
+      const items = [
+        { label: `Open ${appName(st, id)}`, fn: () => showToast(`Launched ${appName(st, id)}`) },
+        { label: 'Rename app...', fn: () => { st.renamingAppId = id; renderPane(paneKey); } },
+        { sep: true },
+        ...CATEGORIES.slice(0, 5).map(c => ({
+          label: `${appCat(st, id) === c ? '✓ ' : ''}Category: ${c}`,
+          fn: () => { st.customCats[id] = c; showToast(`Moved to ${c}`); renderPane(paneKey); }
+        })),
+        { sep: true },
+        { label: 'Hide from drawer', danger: true, fn: () => {
+            removeAppEverywhere(st, id);
+            st.hidden.push(id);
+            renderPane(paneKey);
+          }},
+      ];
+      menu.innerHTML = items.map((it, i) => it.sep
+        ? `<div class="my-1 border-t border-[var(--border)]"></div>`
+        : `<button data-i="${i}" class="w-full text-left px-2.5 py-1.5 rounded-lg hover:bg-[var(--secondary)] ${it.danger ? 'text-[var(--error)]' : ''}">${it.label}</button>`
+      ).join('');
+      menu.querySelectorAll('button[data-i]').forEach(b => b.addEventListener('click', () => { closeCtxMenu(); items[Number(b.dataset.i)].fn(); }));
+      menu.classList.remove('hidden');
+      const r = menu.getBoundingClientRect();
+      menu.style.left = Math.min(window.innerWidth - r.width - 8, e.clientX) + 'px';
+      menu.style.top  = Math.min(window.innerHeight - r.height - 8, e.clientY) + 'px';
+    }
+
+    // ── Render Pane ────────────────────────────────────────────────────────
+    function renderPane(paneKey) {
+      const container = document.getElementById(`pane-${paneKey}`);
+      const pane = panes[paneKey];
+      const st = pane.state;
+      const td = THEMES[st.theme];
+      const isDark = td.isDark;
+      const accent = resolveAccent(st);
+      const effOpacity = td.clear ? Math.min(0.60, st.opacity / 100) : st.opacity / 100;
+      const drawerBg = `rgba(${td.bg[0]},${td.bg[1]},${td.bg[2]},${effOpacity.toFixed(2)})`;
+      const surface = isDark ? 'rgba(255,255,255,0.065)' : 'rgba(0,0,0,0.045)';
+      const hoverBg = isDark ? 'rgba(255,255,255,0.12)' : 'rgba(0,0,0,0.08)';
+      const muted = isDark ? 'rgba(255,255,255,0.62)' : 'rgba(20,23,31,0.58)';
+      const textCol = isDark ? 'rgba(255,255,255,0.96)' : 'rgba(20,23,31,0.95)';
+      const accentSoft = isDark ? `${accent}3D` : `${accent}26`;
+      const iconSz = st.iconSize;
+      const iconRad = Math.round(iconSz * 0.22);
+
+      // Smooth center -> ALL sides radial timing + outside -> inside offset per icon!
+      const radialStyle = (idx, colsCount, totalCount) => {
+        if (!st.iosCascade) return '';
+        const rows = Math.max(1, Math.ceil(totalCount / colsCount));
+        const col = idx % colsCount;
+        const row = Math.floor(idx / colsCount);
+        const cx = (colsCount - 1) * 0.5;
+        const cy = (rows - 1) * 0.5;
+        const dx = col - cx;
+        const dy = row - cy;
+        const dist = Math.hypot(dx, dy);
+        const maxDist = Math.max(0.5, Math.hypot(cx, cy));
+        const norm = Math.min(1, dist / maxDist);
+        const ux = dist > 0.05 ? dx / dist : 0;
+        const uy = dist > 0.05 ? dy / dist : -1;
+        const push = 38 + norm * 102;
+        const ox = (ux * push).toFixed(1);
+        const oy = (uy * push).toFixed(1);
+        const micro = ((idx * 29) % 7) * 0.009;
+        const delay = (norm * 0.30 + micro).toFixed(3);
+        return `--ox:${ox}px;--oy:${oy}px;animation-delay:${delay}s;`;
+      };
+      const casStyle = idx => radialStyle(idx, st.columns, Math.max(12, st.columns * 3));
+      const casCls = st.iosCascade ? 'cascade-item' : '';
+
+      const tabBtn = (mode, iconSvg, title) => {
+        const active = st.view === mode && !st.search;
+        return `<button data-act="tab" data-mode="${mode}" title="${title}" aria-label="${title}"
+          class="w-8 h-7 rounded-lg flex items-center justify-center transition"
+          style="${active ? `background:${accentSoft};color:${accent};box-shadow:inset 0 0 0 1px ${accent};` : `color:${muted};`}">${iconSvg}</button>`;
+      };
+
+      // Main Content Area
+      let bodyHTML = '';
+      if (st.search.trim()) {
+        const q = st.search.trim().toLowerCase();
+        const matches = Object.keys(BASE_APPS)
+          .filter(id => !st.hidden.includes(id))
+          .filter(id => appName(st, id).toLowerCase().includes(q) || appCat(st, id).toLowerCase().includes(q));
+        bodyHTML = matches.length
+          ? `<div class="grid gap-1.5 py-2" style="grid-template-columns:repeat(${st.columns},minmax(0,1fr))">
+              ${matches.map((id, i) => `
+                <button data-act="tile" data-id="${id}" class="${casCls} flex flex-col items-center gap-1 py-2 px-1 rounded-xl hover:bg-white/10 transition" style="${casStyle(i)}">
+                  ${appIconHTML(id, iconSz, iconRad)}
+                  ${st.showLabels ? `<span class="text-[11px] truncate w-full text-center">${appName(st, id)}</span>` : ''}
+                </button>`).join('')}
+            </div>`
+          : `<div class="h-[240px] flex items-center justify-center text-xs" style="color:${muted}">No matching apps</div>`;
+      } else if (st.view === 'cats') {
+        if (st.openCategory) {
+          const list = Object.keys(BASE_APPS).filter(id => !st.hidden.includes(id) && appCat(st, id) === st.openCategory);
+          bodyHTML = `
+            <div class="space-y-2.5 h-[268px] flex flex-col">
+              <div class="flex items-center gap-2">
+                <button data-act="catBack" class="px-2.5 py-1 rounded-lg text-xs font-medium" style="background:${surface};color:${accent}">← Categories</button>
+                <span class="text-sm font-semibold">${st.openCategory}</span>
+                <span class="text-xs" style="color:${muted}">(${list.length})</span>
+              </div>
+              <div class="flex-1 overflow-y-auto no-scrollbar grid gap-1 content-start" style="grid-template-columns:repeat(${st.columns},minmax(0,1fr))">
+                ${list.map((id, i) => `
+                  <div data-act="tile" data-id="${id}" data-ctx="${id}" class="${casCls} relative flex flex-col items-center gap-1 py-2 px-1 rounded-xl cursor-pointer hover:bg-white/10" style="${casStyle(i)}">
+                    ${appIconHTML(id, iconSz, iconRad)}
+                    <span class="text-[11px] truncate w-full text-center">${appName(st, id)}</span>
+                  </div>`).join('')}
+              </div>
+            </div>`;
+        } else {
+          const groups = {};
+          Object.keys(BASE_APPS).filter(id => !st.hidden.includes(id)).forEach(id => (groups[appCat(st, id)] ||= []).push(id));
+          const cats = CATEGORIES.filter(c => groups[c]?.length);
+          bodyHTML = `<div class="grid grid-cols-2 sm:grid-cols-3 gap-2.5 h-[268px] overflow-y-auto no-scrollbar content-start pr-0.5">
+            ${cats.map((c, i) => {
+              const apps = groups[c];
+              return `<button data-act="openCat" data-cat="${c}" class="${casCls} glass-rim text-left p-2.5 flex flex-col gap-2 hover:scale-[1.02] transition"
+                style="${radialStyle(i, 3, cats.length)}border-radius:${st.radius}px;background:${surface};border:1px solid ${td.border};">
+                <div class="grid grid-cols-2 gap-1.5 place-items-center p-1">
+                  ${apps.slice(0, 4).map(id => appIconHTML(id, 30, 8)).join('')}
+                </div>
+                <div class="text-center text-[11px] font-semibold truncate w-full">${c} <span style="color:${muted}">(${apps.length})</span></div>
+              </button>`;
+            }).join('')}
+          </div>`;
+        }
+      } else if (st.view === 'az' || st.view === 'type' || st.view === 'hidden') {
+        const ids = st.view === 'hidden'
+          ? [...st.hidden]
+          : Object.keys(BASE_APPS).filter(id => !st.hidden.includes(id)).sort((a, b) => appName(st, a).localeCompare(appName(st, b)));
+        if (!ids.length) {
+          bodyHTML = `<div class="h-[268px] flex items-center justify-center text-xs" style="color:${muted}">No hidden apps yet</div>`;
+        } else {
+          const groups = {};
+          ids.forEach(id => {
+            const key = st.view === 'type'
+              ? (BASE_APPS[id].type === 'win32' ? 'Desktop (Win32)' : 'Store / UWP')
+              : appName(st, id)[0].toUpperCase();
+            (groups[key] ||= []).push(id);
+          });
+          bodyHTML = `<div class="h-[268px] overflow-y-auto no-scrollbar space-y-2.5 pr-1">
+            ${Object.keys(groups).map((g, gi) => `
+              <div>
+                <div class="text-[11px] font-semibold px-1.5 mb-1" style="color:${accent}">${g}</div>
+                <div class="grid gap-1" style="grid-template-columns:repeat(${st.columns},minmax(0,1fr))">
+                  ${groups[g].map((id, i) => `
+                    <div data-act="${st.view === 'hidden' ? 'unhide' : 'tile'}" data-id="${id}" data-ctx="${id}"
+                         class="${casCls} relative flex flex-col items-center gap-1 py-1.5 px-1 rounded-xl cursor-pointer hover:bg-white/10" style="${casStyle(gi * 2 + i)}">
+                      ${appIconHTML(id, Math.max(36, iconSz - 4), Math.round((iconSz - 4) * 0.22))}
+                      <span class="text-[11px] truncate w-full text-center">${appName(st, id)}</span>
+                      ${st.view === 'hidden' ? `<span class="absolute top-1 right-1 w-4 h-4 rounded-full text-[10px] font-bold flex items-center justify-center" style="background:${accent};color:#0B0E14">+</span>` : ''}
+                    </div>`).join('')}
+                </div>
+              </div>`).join('')}
+          </div>`;
+        }
+      } else {
+        // HOME GRID
+        const items = st.pages[st.page] || [];
+        const slots = items.map((s, idx) => {
+          const sel = !s.isFolder && st.selected.includes(s.id);
+          const jig = st.editMode ? (idx % 2 === 0 ? 'jiggle-a' : 'jiggle-b') : '';
+          const icon = s.isFolder
+            ? folderIconHTML(st, s.id, isDark, accent, iconSz)
+            : appIconHTML(s.id, iconSz, iconRad);
+          const lbl = s.isFolder ? (st.folders[s.id]?.name || 'Folder') : appName(st, s.id);
+          const hideBtn = (st.editMode && !s.isFolder && !st.multiSelect)
+            ? `<button data-act="hide" data-id="${s.id}" class="absolute -top-1 left-1 w-[17px] h-[17px] rounded-full bg-[#E8505B] text-white text-[11px] font-bold flex items-center justify-center shadow z-10">−</button>` : '';
+          const checkBtn = (st.multiSelect && !s.isFolder)
+            ? `<span class="absolute -top-1 right-1 w-[18px] h-[18px] rounded-full text-[11px] font-bold flex items-center justify-center z-10"
+                style="background:${sel ? accent : td.popup};border:1.5px solid ${sel ? accent : muted};color:#0B0E14">${sel ? '✓' : ''}</span>` : '';
+
+          return `<div draggable="${!st.multiSelect}" data-drag-src="page" data-drag-idx="${idx}" data-pane="${paneKey}"
+              data-act="${s.isFolder ? 'openFolder' : 'tile'}" data-id="${s.id}" data-ctx="${s.isFolder ? '' : s.id}"
+              class="drop-slot ${casCls} relative flex flex-col items-center gap-0.5 py-1 px-0.5 cursor-pointer transition select-none"
+              style="${radialStyle(idx, st.columns, items.length)}">
+            <div class="relative ${jig} rounded-[${iconRad + 2}px] transition-transform hover:scale-105"
+                 style="${sel ? `box-shadow:0 0 0 2.2px ${accent};` : ''}">${icon}</div>
+            ${hideBtn}${checkBtn}
+            ${st.showLabels ? `<span class="text-[11px] leading-tight truncate w-full text-center">${lbl}</span>` : ''}
+          </div>`;
+        }).join('');
+
+        const dots = st.pages.map((_, p) => `
+          <button data-act="page" data-page="${p}" class="rounded-full transition-all"
+            style="width:${p === st.page ? '9px' : '6px'};height:${p === st.page ? '9px' : '6px'};background:${p === st.page ? accent : muted}"></button>`).join('');
+
+        const dockHTML = st.showDock ? `
+          <div class="flex justify-center pt-1.5">
+            <div data-dock-shelf="${paneKey}" class="glass-rim inline-flex items-end justify-center gap-2.5 px-3.5 py-2 min-w-[190px]"
+                 style="background:${td.dock};border:1px solid ${td.border};border-radius:${st.radius}px;">
+              ${st.dock.map((d, di) => `
+                <div class="dock-icon cursor-pointer" data-act="tile" data-id="${d.id}" data-ctx="${d.id}" data-in-dock="1">
+                  ${appIconHTML(d.id, Math.max(34, iconSz - 4), Math.round((iconSz - 4) * 0.22))}
+                </div>`).join('')}
+            </div>
+          </div>` : '';
+
+        bodyHTML = `
+          <div data-icon-grid="${paneKey}" class="grid min-h-[228px] content-start" style="grid-template-columns:repeat(${st.columns},minmax(0,1fr));column-gap:${st.horizGap}px;row-gap:${st.iconSpacing}px;">${slots}</div>
+          <div class="flex justify-center gap-2 pt-1.5">${dots}</div>`;
+      }
+
+      // Multi-select Action Bar
+      const bulkBar = st.multiSelect ? `
+        <div class="mb-2.5 px-2.5 py-1.5 rounded-xl flex flex-wrap items-center justify-between gap-2 text-[11px]"
+             style="background:${accentSoft};border:1px solid ${accent};">
+          <span class="font-semibold">${st.selected.length} selected</span>
+          <div class="flex flex-wrap items-center gap-1">
+            ${st.selected.length ? `
+              <button data-act="bulkRename" ${st.selected.length !== 1 ? 'disabled' : ''} class="px-2 py-1 rounded-md font-medium disabled:opacity-40" style="background:${surface}">Rename</button>
+              <button data-act="bulkCat" class="px-2 py-1 rounded-md font-medium" style="background:${surface}">Categorize</button>
+              <button data-act="bulkFolder" class="px-2 py-1 rounded-md font-medium" style="background:${surface}">Group</button>
+              <button data-act="bulkHide" class="px-2 py-1 rounded-md font-medium" style="background:${surface}">Hide</button>
+            ` : ''}
+            <button data-act="toggleMulti" class="px-2 py-1 rounded-md font-semibold" style="background:${accent};color:#0B0E14">Done</button>
+          </div>
+        </div>` : '';
+
+      // Authentic iOS 27 Liquid Glass Organize Popup (strictly inside drawer bounds, scrollable!)
+      let sideHTML = '';
+      if (st.sideTab) {
+        const orgCls = st._skipOrgAnim ? '' : 'org-popup-card';
+        st._skipOrgAnim = false;
+        const activeCap = isDark ? 'rgba(255,255,255,0.22)' : 'rgba(255,255,255,0.95)';
+        const divider = isDark ? 'rgba(255,255,255,0.08)' : 'rgba(0,0,0,0.07)';
+        sideHTML = `
+          <div data-act="sideClose" class="absolute inset-0 z-20 flex items-start justify-end p-2.5 pt-11" style="background:rgba(0,0,0,0.14);border-radius:${st.radius}px;">
+            <div onclick="event.stopPropagation()" class="${orgCls} glass-rim w-[258px] max-w-[92%] max-h-[calc(100%-8px)] p-3 flex flex-col gap-2.5 shadow-2xl"
+                 style="background:${td.popup};border:1px solid ${td.border};border-radius:26px;backdrop-filter:blur(28px) saturate(165%);-webkit-backdrop-filter:blur(28px) saturate(165%);box-shadow:0 18px 46px rgba(0,0,0,${isDark ? '0.45' : '0.16'}), inset 0 1px 0 rgba(255,255,255,${isDark ? '0.20' : '0.78'});">
+              <div class="flex items-center gap-1.5">
+                <div class="flex-1 flex p-[3px] rounded-full" style="background:${hoverBg}">
+                  <button data-act="sideTab" data-val="organize" class="flex-1 py-1 rounded-full text-[11px] font-semibold transition"
+                    style="${st.sideTab === 'organize' ? `background:${activeCap};color:${textCol};box-shadow:0 2px 6px rgba(0,0,0,0.18);` : `color:${muted};`}">Organize</button>
+                  <button data-act="sideTab" data-val="customize" class="flex-1 py-1 rounded-full text-[11px] font-semibold transition"
+                    style="${st.sideTab === 'customize' ? `background:${activeCap};color:${textCol};box-shadow:0 2px 6px rgba(0,0,0,0.18);` : `color:${muted};`}">Themes</button>
+                </div>
+                <button data-act="sideClose" class="w-7 h-7 rounded-full flex items-center justify-center text-[11px]" style="background:${hoverBg};color:${muted}">✕</button>
+              </div>
+
+            ${st.sideTab === 'customize' ? `
+              <div class="theme-scroll space-y-2.5 text-[11px] overflow-y-auto max-h-[260px] pr-2 pb-10">
+                <div>
+                  <div class="text-[10px] font-semibold uppercase tracking-wide mb-1" style="color:${muted}">Liquid Themes</div>
+                  <div class="grid grid-cols-3 gap-1">
+                    ${Object.entries(THEMES).map(([tid, t]) => `
+                      <button data-act="setTheme" data-val="${tid}" class="py-1.5 rounded-lg font-medium transition text-[10px]"
+                        style="background:rgb(${t.bg[0]},${t.bg[1]},${t.bg[2]});color:${t.isDark ? '#fff' : '#14171f'};
+                               border:${st.theme === tid ? `2px solid ${accent}` : `1px solid ${t.border}`};">${t.label}</button>`).join('')}
+                  </div>
+                </div>
+                <div>
+                  <div class="text-[10px] font-semibold uppercase tracking-wide mb-1" style="color:${muted}">Accent</div>
+                  <div class="flex items-center gap-1.5">
+                    ${ACCENTS.map(a => `
+                      <button data-act="setAccent" data-val="${a.id}" class="w-5 h-5 rounded-full text-[9px] font-bold flex items-center justify-center"
+                        style="background:${a.hex || td.accent};color:#0B0E14;${st.accent === a.id ? `box-shadow:0 0 0 2px ${textCol};` : ''}">${a.label || ''}</button>`).join('')}
+                  </div>
+                </div>
+                <div class="space-y-1">
+                  ${[
+                    ['opacity',     'Opacity',        40, 96, st.opacity,     '%'],
+                    ['radius',      'Radius',          8, 32, st.radius,      'px'],
+                    ['iconSize',    'Icon Size',      32, 56, st.iconSize,    'px'],
+                    ['horizGap',    'Horizontal Gap',  0, 32, st.horizGap,    'px'],
+                    ['iconSpacing', 'Icon Spacing',    0, 28, st.iconSpacing, 'px'],
+                  ].map(([k, lbl, mn, mx, val, unit]) => {
+                    const open = st.activeSlider === k;
+                    const pct = (((val - mn) / (mx - mn)) * 100).toFixed(1);
+                    return `<div>
+                      <button data-act="expandSlider" data-key="${k}" class="w-full flex items-center justify-between px-2 py-1 rounded-lg text-[11px] font-medium transition"
+                        style="background:${open ? accentSoft : surface};${open ? `box-shadow:inset 0 0 0 1px ${accent};color:${accent};` : ''}">
+                        <span>${lbl}</span>
+                        <span data-val-for="${k}" style="color:${muted}">${val}${unit} ${open ? '▾' : '▸'}</span>
+                      </button>
+                      ${open ? `<div data-expanded-slider="${k}" class="px-1 pt-1.5 pb-1">
+                        <input data-slider="${k}" data-unit="${unit}" type="range" min="${mn}" max="${mx}" value="${val}" class="mac-slider w-full"
+                          style="background:linear-gradient(90deg, ${accent} ${pct}%, ${hoverBg} ${pct}%);" />
+                      </div>` : ''}
+                    </div>`;
+                  }).join('')}
+                </div>
+                <div class="space-y-1.5">
+                  ${[['showLabels','App Names'],['iosCascade','Smooth Radial Fly-in']].map(([k, lbl]) => `
+                    <button data-act="toggleOpt" data-key="${k}" class="w-full flex items-center justify-between">
+                      <span>${lbl}</span>
+                      <span class="w-7 h-4 rounded-full p-0.5 flex items-center transition" style="background:${st[k] ? accent : hoverBg};justify-content:${st[k] ? 'flex-end' : 'flex-start'}">
+                        <span class="w-3 h-3 rounded-full bg-white shadow"></span>
+                      </span>
+                    </button>`).join('')}
+                </div>
+              </div>
+            ` : `
+              <div class="theme-scroll space-y-2.5 text-[11px] overflow-y-auto max-h-[248px] pr-1.5 pb-4">
+                <div class="rounded-2xl overflow-hidden" style="background:${surface}">
+                  ${[
+                    ['cats', 'Categories'],
+                    ['home', 'Pages'],
+                    ['type', 'Type'],
+                  ].map(([m, t], idx) => `
+                    <button data-act="tab" data-mode="${m}" class="w-full flex items-center justify-between px-3 py-2 text-left hover:bg-white/10 transition"
+                      style="${idx < 2 ? `border-bottom:1px solid ${divider};` : ''}">
+                      <span class="${st.view === m ? 'font-semibold' : 'font-medium'}">${t}</span>
+                      <span style="color:${st.view === m ? accent : muted}">${st.view === m ? '✓' : '›'}</span>
+                    </button>`).join('')}
+                </div>
+                <div class="rounded-2xl overflow-hidden" style="background:${surface}">
+                  <button data-act="toggleMulti" class="w-full flex items-center justify-between px-3 py-2 text-left hover:bg-white/10 transition"
+                    style="border-bottom:1px solid ${divider};">
+                    <span class="font-medium">${st.multiSelect ? 'Done' : 'Edit'}</span>
+                    <span style="color:${st.multiSelect ? accent : muted}">${st.multiSelect ? '✓' : '›'}</span>
+                  </button>
+                  <button data-act="bulkFolder" class="w-full flex items-center justify-between px-3 py-2 text-left hover:bg-white/10 transition"
+                    style="${st.hidden.length ? `border-bottom:1px solid ${divider};` : ''}">
+                    <span class="font-medium">Group</span>
+                    <span style="color:${muted}">›</span>
+                  </button>
+                  ${st.hidden.length ? `
+                    <button data-act="tab" data-mode="hidden" class="w-full flex items-center justify-between px-3 py-2 text-left hover:bg-white/10 transition">
+                      <span class="font-medium">Hidden (${st.hidden.length})</span>
+                      <span style="color:${muted}">›</span>
+                    </button>` : ''}
+                </div>
+                <button data-act="autoOrg" class="w-full py-2 rounded-full font-semibold shadow-sm" style="background:${accent};color:#0B0E14">Auto-Group</button>
+              </div>
+            `}
+            </div>
+          </div>`;
+      }
+
+      // Compact iOS Folder Popup (does NOT black out whole screen or restart drawer animation!)
+      const folderOverlay = (st.openFolderId && st.folders[st.openFolderId]) ? (() => {
+        const f = st.folders[st.openFolderId];
+        return `<div data-act="closeFolder" class="absolute inset-0 z-20 flex items-center justify-center p-4" style="background:rgba(0,0,0,0.16);border-radius:${st.radius}px;">
+          <div onclick="event.stopPropagation()" class="ios-folder-card glass-rim w-[290px] max-w-[90%] p-3.5 shadow-2xl space-y-2.5"
+               style="background:${td.popup};border:1px solid ${td.border};border-radius:${st.radius + 2}px;backdrop-filter:blur(22px);">
+            <div class="flex items-center gap-2">
+              ${st.renamingFolder
+                ? `<input id="rf-${paneKey}" value="${f.name}" class="flex-1 text-center text-sm font-semibold px-2 py-1 rounded-lg outline-none" style="background:${surface};border:1.5px solid ${accent};color:inherit" />`
+                : `<button data-act="startFolderRename" class="flex-1 text-center text-sm font-semibold py-1 rounded-lg hover:bg-white/10">${f.name}</button>`}
+              <button data-act="closeFolder" class="w-7 h-7 rounded-lg text-xs" style="color:${muted}">✕</button>
+            </div>
+            <div class="grid grid-cols-3 gap-2">
+              ${f.appIds.map(id => `
+                <div data-act="tile" data-id="${id}" data-ctx="${id}" class="flex flex-col items-center gap-1 py-1.5 rounded-xl hover:bg-white/10 cursor-pointer">
+                  ${appIconHTML(id, 40, 10)}
+                  <span class="text-[10px] truncate w-full text-center">${appName(st, id)}</span>
+                </div>`).join('')}
+            </div>
+          </div>
+        </div>`;
+      })() : '';
+
+      // Inline App Rename Modal
+      const renameModal = st.renamingAppId ? `
+        <div data-act="cancelRename" class="absolute inset-0 z-30 flex items-center justify-center p-4" style="background:rgba(0,0,0,0.44);border-radius:${st.radius}px;">
+          <div onclick="event.stopPropagation()" class="w-full max-w-[280px] p-4 space-y-2.5 shadow-2xl" style="background:${td.popup};border:1px solid ${td.border};border-radius:18px;">
+            <div class="text-sm font-semibold text-center">Rename App</div>
+            <input id="ra-${paneKey}" value="${appName(st, st.renamingAppId)}" class="w-full text-center text-sm px-3 py-1.5 rounded-lg outline-none" style="background:${surface};border:1.5px solid ${accent};color:inherit" />
+            <div class="text-[10px] text-center" style="color:${muted}">Press Enter to save • Esc to cancel</div>
+          </div>
+        </div>` : '';
+
+      const animClass = st._skipDrawerAnim ? ''
+                      : (st.animStyle === 'hop' ? 'anim-hop'
+                      : st.animStyle === 'bullet' ? 'anim-bullet'
+                      : st.animStyle === 'waterdrop' ? 'anim-waterdrop'
+                      : st.animStyle === 'genie' ? 'anim-genie'
+                      : 'anim-fade');
+      st._skipDrawerAnim = false;
+
+      // Taskbar 2cm Hop OR Bullet Swoosh OR Water-Drop overlay!
+      const dropStageHTML = st.isDropping ? (
+        st.animStyle === 'hop' ? `
+          <div class="absolute inset-0 pointer-events-none flex items-end justify-center pb-5 z-40">
+            <div class="hop-trail w-3.5 rounded-full"
+                 style="background:linear-gradient(0deg, ${accent}88, transparent);"></div>
+            <div class="hop-fly absolute bottom-5 flex items-center justify-center rounded-xl"
+                 style="filter:drop-shadow(0 0 14px ${accent});">
+              ${auroraIconSVG(accent, 34)}
+            </div>
+          </div>` :
+        st.animStyle === 'bullet' ? `
+          <div class="absolute inset-0 pointer-events-none flex items-end justify-center pb-5 z-40">
+            <div class="bullet-trail h-2.5 rounded-full"
+                 style="background:linear-gradient(90deg, transparent, ${accent}CC, #FFFFFF);filter:blur(1px);"></div>
+            <div class="bullet-fly absolute bottom-5 flex items-center justify-center rounded-xl"
+                 style="filter:drop-shadow(0 0 16px ${accent});">
+              ${auroraIconSVG(accent, 34)}
+            </div>
+          </div>` : `
+          <div class="absolute inset-0 pointer-events-none flex items-end justify-center pb-2 z-40">
+            <div class="ripple-ring absolute left-1/2 top-1/2 w-24 h-24 rounded-full" style="border:2px solid ${accent};"></div>
+            <div class="droplet-fly w-11 h-11 rounded-full shadow-2xl"
+                 style="background:radial-gradient(circle at 32% 28%, rgba(255,255,255,0.92), ${accent} 48%, rgba(${td.bg[0]},${td.bg[1]},${td.bg[2]},0.92) 95%);
+                        box-shadow:0 0 26px ${accent}99;"></div>
+          </div>`
+      ) : '';
+
+      container.innerHTML = `
+        <div class="space-y-2" style="--accent-now:${accent}">
+          <div class="flex items-center justify-between px-1 text-xs">
+            <span class="font-semibold text-[var(--foreground)]">${pane.label}</span>
+            <span class="text-[var(--muted-foreground)]">${THEMES[st.theme].label} • ${st.animStyle}</span>
+          </div>
+
+          <div class="${isDark ? 'wp-dark' : 'wp-light'} relative rounded-2xl p-3 sm:p-4 border border-[var(--border)] overflow-hidden min-h-[416px] flex flex-col justify-between">
+            ${dropStageHTML}
+            <!-- Drawer Window -->
+            <div key="${st.cascadeGen}" class="${st.isDropping ? 'opacity-0 pointer-events-none' : animClass} glass-rim relative p-3 flex flex-1 overflow-hidden"
+                 style="background:${drawerBg};color:${textCol};border:1px solid ${td.border};border-radius:${st.radius}px;
+                        backdrop-filter:blur(26px) saturate(155%);-webkit-backdrop-filter:blur(26px) saturate(155%);
+                        box-shadow:0 22px 54px rgba(0,0,0,${isDark ? '0.45' : '0.18'});">
+              <div class="flex-1 min-w-0 flex flex-col">
+                <!-- Top Bar: Icon-only Home | Start-grid Categories [| Hidden] + Search + Organize (popup w/ Themes) -->
+                <div class="flex flex-wrap items-center gap-1.5 pb-2.5">
+                  <div class="inline-flex items-center gap-0.5 p-0.5 rounded-xl" style="background:${surface}">
+                    ${tabBtn('home', HOME_ICON_SVG, 'Home')}
+                    ${tabBtn('cats', START_CAT_SVG, 'Categories')}
+                    ${st.hidden.length || st.view === 'hidden' ? tabBtn('hidden', HIDDEN_ICON_SVG, `Hidden (${st.hidden.length})`) : ''}
+                  </div>
+                  <input type="text" data-act="search" value="${st.search.replace(/"/g,'&quot;')}" placeholder="Search..."
+                    class="flex-1 min-w-[78px] text-[11px] px-3 py-1.5 rounded-full outline-none"
+                    style="background:${isDark ? 'rgba(255,255,255,0.09)' : 'rgba(255,255,255,0.75)'};border:1px solid ${td.border};color:inherit" />
+                  <button data-act="sideTab" data-val="organize" class="px-2.5 py-1.5 rounded-lg text-[11px] font-semibold"
+                    style="${st.sideTab ? `background:${accent};color:#0B0E14;` : `background:${surface};`}">Organize</button>
+                </div>
+                ${bulkBar}
+                <div class="flex-1">${bodyHTML}</div>
+              </div>
+              ${sideHTML}
+              ${folderOverlay}
+              ${renameModal}
+            </div>
+
+            <!-- Aesthetic Aurora Glass Taskbar Icon (tap to bullet-swoosh & pop!) -->
+            <div class="mt-2.5 flex items-center justify-center relative z-30">
+              <button data-act="replayDrop" title="Tap to launch App Drawer"
+                class="relative p-1 rounded-2xl shadow-xl hover:scale-110 active:scale-90 transition"
+                style="background:${isDark ? 'rgba(22,25,35,0.72)' : 'rgba(241,243,249,0.85)'};
+                       border:1px solid ${td.border};box-shadow:0 0 20px ${accent}33;">
+                ${auroraIconSVG(accent, 34)}
+                <span class="block mx-auto mt-0.5 w-1.5 h-1.5 rounded-full" style="background:${accent}"></span>
+              </button>
+            </div>
+          </div>
+        </div>`;
+
+      // Wire events — NONE of these restart the drawer opening animation!
+      const bind = (sel, fn) => container.querySelectorAll(sel).forEach(el => el.addEventListener('click', () => fn(el)));
+      bind('[data-act="tab"]', el => { st.view = el.dataset.mode; st.openCategory = null; st.search = ''; st.sideTab = null; rerenderNoAnim(paneKey); });
+      bind('[data-act="sideTab"]', el => {
+        const wasClosed = !st.sideTab;
+        if (el.dataset.val === 'organize' && st.sideTab) {
+          st.sideTab = null;
+          rerenderNoAnim(paneKey);
+        } else {
+          st.sideTab = el.dataset.val;
+          if (wasClosed) {
+            st._skipDrawerAnim = true;
+            st._skipOrgAnim = false;
+            const prevCas = st.iosCascade; st.iosCascade = false;
+            renderPane(paneKey);
+            st.iosCascade = prevCas;
+          } else {
+            rerenderNoAnim(paneKey);
+          }
+        }
+      });
+      bind('[data-act="sideClose"]', () => { st.sideTab = null; rerenderNoAnim(paneKey); });
+      bind('[data-act="setTheme"]', el => { st.theme = el.dataset.val; rerenderNoAnim(paneKey); });
+      bind('[data-act="setAccent"]', el => { st.accent = el.dataset.val; rerenderNoAnim(paneKey); });
+      bind('[data-act="setAnim"]', el => { st.animStyle = el.dataset.val; rerenderNoAnim(paneKey); });
+      bind('[data-act="toggleOpt"]', el => { st[el.dataset.key] = !st[el.dataset.key]; rerenderNoAnim(paneKey); });
+      bind('[data-act="replayDrop"]', () => triggerWaterDrop(paneKey));
+      bind('[data-act="autoOrg"]', () => { autoOrganizeIOS(st); rerenderNoAnim(paneKey); });
+      bind('[data-act="toggleMulti"]', () => { st.multiSelect = !st.multiSelect; st.sideTab = null; if (!st.multiSelect) st.selected = []; rerenderNoAnim(paneKey); });
+      bind('[data-act="page"]', el => { st.page = Number(el.dataset.page); rerenderNoAnim(paneKey); });
+      bind('[data-act="openCat"]', el => { st.openCategory = el.dataset.cat; rerenderNoAnim(paneKey); });
+      bind('[data-act="catBack"]', () => { st.openCategory = null; rerenderNoAnim(paneKey); });
+      bind('[data-act="openFolder"]', el => { st.openFolderId = el.dataset.id; st.renamingFolder = false; rerenderNoAnim(paneKey); });
+      bind('[data-act="closeFolder"]', () => { st.openFolderId = null; st.renamingFolder = false; rerenderNoAnim(paneKey); });
+      bind('[data-act="startFolderRename"]', () => { st.renamingFolder = true; rerenderNoAnim(paneKey); const i = document.getElementById(`rf-${paneKey}`); if (i) { i.focus(); i.select(); } });
+      bind('[data-act="hide"]', el => { removeAppEverywhere(st, el.dataset.id); st.hidden.push(el.dataset.id); rerenderNoAnim(paneKey); });
+      bind('[data-act="unhide"]', el => { st.hidden = st.hidden.filter(x => x !== el.dataset.id); st.pages[0].push({ isFolder: false, id: el.dataset.id }); rerenderNoAnim(paneKey); });
+      bind('[data-act="cancelRename"]', () => { st.renamingAppId = null; rerenderNoAnim(paneKey); });
+      bind('[data-act="tile"]', el => {
+        const id = el.dataset.id;
+        if (st.multiSelect) {
+          if (st.selected.includes(id)) st.selected = st.selected.filter(x => x !== id);
+          else st.selected.push(id);
+          rerenderNoAnim(paneKey);
+        } else if (!st.editMode) {
+          showToast(`Launched ${appName(st, id)}`);
+        }
+      });
+
+      // Bulk actions
+      bind('[data-act="bulkRename"]', () => { if (st.selected.length === 1) { st.renamingAppId = st.selected[0]; rerenderNoAnim(paneKey); const i = document.getElementById(`ra-${paneKey}`); if (i) { i.focus(); i.select(); } } });
+      bind('[data-act="bulkCat"]', () => {
+        const nextCat = CATEGORIES[(CATEGORIES.indexOf(appCat(st, st.selected[0])) + 1) % CATEGORIES.length];
+        st.selected.forEach(id => st.customCats[id] = nextCat);
+        showToast(`Categorized ${st.selected.length} apps → ${nextCat}`);
+        rerenderNoAnim(paneKey);
+      });
+      bind('[data-act="bulkFolder"]', () => {
+        if (st.selected.length < 2) {
+          st.multiSelect = true; st.sideTab = null; st.view = 'home';
+          showToast('Select 2+ apps, then tap Group');
+          rerenderNoAnim(paneKey);
+          return;
+        }
+        const sel = [...st.selected];
+        sel.forEach(id => removeAppEverywhere(st, id));
+        const fid = 'folder_' + (st.nextFolderNum++);
+        st.folders[fid] = { id: fid, name: 'Folder', appIds: sel };
+        st.pages[0].push({ isFolder: true, id: fid });
+        st.selected = []; st.multiSelect = false; st.sideTab = null; st.openFolderId = fid; st.renamingFolder = true;
+        rerenderNoAnim(paneKey);
+      });
+      bind('[data-act="bulkHide"]', () => {
+        st.selected.forEach(id => { removeAppEverywhere(st, id); st.hidden.push(id); });
+        st.selected = []; rerenderNoAnim(paneKey);
+      });
+
+      bind('[data-act="expandSlider"]', el => {
+        const key = el.dataset.key;
+        const opening = st.activeSlider !== key;
+        st.activeSlider = opening ? key : null;
+        rerenderNoAnim(paneKey);
+        if (opening) {
+          const target = document.getElementById(`pane-${paneKey}`)?.querySelector(`[data-expanded-slider="${key}"]`);
+          if (target) target.scrollIntoView({ behavior: 'smooth', block: 'end' });
+        }
+      });
+
+      // Sliders: update styles LIVE in-place while dragging (never destroys the slider DOM!)
+      container.querySelectorAll('[data-slider]').forEach(sl => {
+        const key = sl.dataset.slider;
+        const unit = sl.dataset.unit || 'px';
+        const min = Number(sl.min), max = Number(sl.max);
+        sl.addEventListener('input', e => {
+          const val = Number(e.target.value);
+          st[key] = val;
+          const pct = (((val - min) / (max - min)) * 100).toFixed(1);
+          sl.style.background = `linear-gradient(90deg, ${accent} ${pct}%, ${hoverBg} ${pct}%)`;
+          const readout = container.querySelector(`[data-val-for="${key}"]`);
+          if (readout) readout.textContent = `${val}${unit} ▾`;
+          const drawerEl = container.querySelector('.glass-rim');
+          const gridEl = container.querySelector(`[data-icon-grid="${paneKey}"]`);
+          if (key === 'opacity' && drawerEl) {
+            const eff = td.clear ? Math.min(0.60, val / 100) : val / 100;
+            drawerEl.style.background = `rgba(${td.bg[0]},${td.bg[1]},${td.bg[2]},${eff.toFixed(2)})`;
+          } else if (key === 'radius' && drawerEl) {
+            drawerEl.style.borderRadius = val + 'px';
+          } else if (key === 'horizGap' && gridEl) {
+            gridEl.style.columnGap = val + 'px';
+          } else if (key === 'iconSpacing' && gridEl) {
+            gridEl.style.rowGap = val + 'px';
+          }
+        });
+        sl.addEventListener('change', () => {
+          if (key === 'iconSize') rerenderNoAnim(paneKey);
+        });
+      });
+
+      // Search
+      const search = container.querySelector('[data-act="search"]');
+      if (search) search.addEventListener('input', e => {
+        st.search = e.target.value;
+        const pos = e.target.selectionStart;
+        rerenderNoAnim(paneKey);
+        const nxt = document.getElementById(`pane-${paneKey}`).querySelector('[data-act="search"]');
+        if (nxt) { nxt.focus(); nxt.setSelectionRange(pos, pos); }
+      });
+
+      // Inline renames
+      const rf = document.getElementById(`rf-${paneKey}`);
+      if (rf) {
+        const save = () => { const v = rf.value.trim(); if (v && st.folders[st.openFolderId]) st.folders[st.openFolderId].name = v; st.renamingFolder = false; rerenderNoAnim(paneKey); };
+        rf.addEventListener('keydown', e => { if (e.key === 'Enter') save(); if (e.key === 'Escape') { st.renamingFolder = false; rerenderNoAnim(paneKey); } });
+        rf.addEventListener('blur', save);
+      }
+      const ra = document.getElementById(`ra-${paneKey}`);
+      if (ra) {
+        const save = () => { const v = ra.value.trim(); if (v) st.customNames[st.renamingAppId] = v; st.renamingAppId = null; rerenderNoAnim(paneKey); };
+        ra.addEventListener('keydown', e => { if (e.key === 'Enter') save(); if (e.key === 'Escape') { st.renamingAppId = null; rerenderNoAnim(paneKey); } });
+        ra.addEventListener('blur', save);
+      }
+
+      // Context menus
+      container.querySelectorAll('[data-ctx]').forEach(el => {
+        if (!el.dataset.ctx) return;
+        el.addEventListener('contextmenu', e => openCtxMenu(e, paneKey, el.dataset.ctx, { inDock: el.dataset.inDock === '1' }));
+      });
+
+      // macOS Dock hover magnification
+      const dockShelf = container.querySelector(`[data-dock-shelf="${paneKey}"]`);
+      if (dockShelf && st.dockMagnify) {
+        const icons = [...dockShelf.querySelectorAll('.dock-icon')];
+        dockShelf.addEventListener('mousemove', e => {
+          icons.forEach(ic => {
+            const r = ic.getBoundingClientRect();
+            const dist = Math.abs(e.clientX - (r.left + r.width / 2));
+            const mag = 1 + 0.34 * Math.exp(-(dist * dist) / (58 * 58));
+            ic.style.transform = `translateY(${-((mag - 1) * 14).toFixed(1)}px) scale(${mag.toFixed(3)})`;
+          });
+        });
+        dockShelf.addEventListener('mouseleave', () => icons.forEach(ic => ic.style.transform = ''));
+      }
+
+      // Drag & Drop external app links / shortcuts straight onto the drawer!
+      const drawerShell = container.querySelector('.glass-rim');
+      if (drawerShell) {
+        drawerShell.addEventListener('dragover', e => {
+          if (dragCtx) return;
+          e.preventDefault();
+        });
+        drawerShell.addEventListener('drop', e => {
+          if (dragCtx) return;
+          e.preventDefault();
+          const url = e.dataTransfer?.getData('text/uri-list') || e.dataTransfer?.getData('text/plain');
+          const file = e.dataTransfer?.files?.[0];
+          const label = file ? file.name.replace(/\.(lnk|exe|url)$/i, '') : (url ? url.replace(/^https?:\/\/(www\.)?/i,'').split('/')[0] : 'Dropped App');
+          const newId = 'custom_' + Date.now();
+          BASE_APPS[newId] = { name: label, cat: 'Utilities', color: '#6366F1', bg2: '#06B6D4', glyph: label[0]?.toUpperCase() || '+', type: 'win32' };
+          st.pages[st.page].push({ isFolder: false, id: newId });
+          showToast(`Added "${label}" to app drawer!`);
+          rerenderNoAnim(paneKey);
+        });
+      }
+
+      // Drag & Drop to create folders (with explicit setData so every browser fires drop!)
+      container.querySelectorAll('[draggable="true"]').forEach(el => {
+        el.addEventListener('dragstart', e => {
+          dragCtx = { paneKey, idx: Number(el.dataset.dragIdx) };
+          if (e.dataTransfer) {
+            e.dataTransfer.setData('text/plain', String(dragCtx.idx));
+            e.dataTransfer.effectAllowed = 'move';
+          }
+        });
+        el.addEventListener('dragend', () => { dragCtx = null; container.querySelectorAll('.tile-drop-ring').forEach(n => n.classList.remove('tile-drop-ring')); });
+      });
+      container.querySelectorAll('.drop-slot').forEach(el => {
+        el.addEventListener('dragover', e => { if (!dragCtx || dragCtx.paneKey !== paneKey) return; e.preventDefault(); el.classList.add('tile-drop-ring'); });
+        el.addEventListener('dragleave', () => el.classList.remove('tile-drop-ring'));
+        el.addEventListener('drop', e => {
+          e.preventDefault(); el.classList.remove('tile-drop-ring');
+          if (!dragCtx || dragCtx.paneKey !== paneKey) return;
+          const ti = Number(el.dataset.dragIdx);
+          if (dragCtx.idx === ti) return;
+          const arr = st.pages[st.page];
+          const moved = arr[dragCtx.idx], target = arr[ti];
+          if (!moved || !target || moved.isFolder) return;
+          arr.splice(dragCtx.idx, 1);
+          const adj = dragCtx.idx < ti ? ti - 1 : ti;
+          if (target.isFolder) {
+            st.folders[target.id].appIds.push(moved.id);
+            showToast(`Added ${appName(st, moved.id)} to "${st.folders[target.id].name}"`);
+          } else {
+            const fid = 'folder_' + (st.nextFolderNum++);
+            st.folders[fid] = { id: fid, name: 'Folder', appIds: [target.id, moved.id] };
+            arr[adj] = { isFolder: true, id: fid };
+            showToast(`Created folder with ${appName(st, target.id)} & ${appName(st, moved.id)}`);
+          }
+          dragCtx = null;
+          rerenderNoAnim(paneKey);
+        });
+      });
+    }
+
+    function renderAll() { renderPane('left'); renderPane('right'); }
+
+    document.querySelectorAll('.preset-btn').forEach(b => b.addEventListener('click', () => applyPreset(b.dataset.preset)));
+    document.getElementById('replayAllBtn').addEventListener('click', () => {
+      triggerWaterDrop('left');
+      setTimeout(() => triggerWaterDrop('right'), 120);
+    });
+
+    applyPreset('liquid');
+  </script>
+</body>
+</html>
